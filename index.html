@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>HTML Library</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="#/" aria-label="Open the library home page">
+        <span class="brand-mark">HTML</span>
+        <span>
+          <strong>HTML Library</strong>
+          <small>Browse folders and open pages</small>
+        </span>
+      </a>
+    </header>
+
+    <main class="shell">
+      <section class="hero" aria-labelledby="page-title">
+        <p class="eyebrow">Static file browser</p>
+        <h1 id="page-title">Browse published HTML files</h1>
+        <p>
+          Add folders and <code>.html</code> files to this GitHub repository. Netlify will rebuild this
+          index so visitors can browse each folder and open the pages inside.
+        </p>
+      </section>
+
+      <nav class="breadcrumbs" aria-label="Breadcrumb" id="breadcrumbs"></nav>
+
+      <section class="browser" aria-live="polite">
+        <div class="browser-heading">
+          <div>
+            <p class="eyebrow" id="current-label">Current folder</p>
+            <h2 id="current-folder">Home</h2>
+          </div>
+          <p id="item-count" class="count"></p>
+        </div>
+        <div id="folder-list" class="grid"></div>
+        <div id="file-list" class="grid"></div>
+        <p id="empty-state" class="empty" hidden>No HTML files were found in this folder yet.</p>
+      </section>
+    </main>
+
+    <script src="/site-data.js"></script>
+    <script>
+      const data = window.SITE_DATA || { tree: { folders: [], files: [], path: '', name: 'Home' } };
+      const breadcrumbs = document.querySelector('#breadcrumbs');
+      const currentFolder = document.querySelector('#current-folder');
+      const itemCount = document.querySelector('#item-count');
+      const folderList = document.querySelector('#folder-list');
+      const fileList = document.querySelector('#file-list');
+      const emptyState = document.querySelector('#empty-state');
+
+      function titleCase(value) {
+        return value
+          .replace(/[-_]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .replace(/\b\w/g, (letter) => letter.toUpperCase());
+      }
+
+      function getRoutePath() {
+        return decodeURIComponent(window.location.hash.replace(/^#\/?/, '')).replace(/^\/+|\/+$/g, '');
+      }
+
+      function findFolder(targetPath, folder = data.tree) {
+        if ((folder.path || '') === targetPath) {
+          return folder;
+        }
+
+        for (const child of folder.folders || []) {
+          const match = findFolder(targetPath, child);
+          if (match) {
+            return match;
+          }
+        }
+
+        return null;
+      }
+
+      function createCard({ kind, title, subtitle, href }) {
+        const link = document.createElement('a');
+        link.className = `card ${kind}`;
+        link.href = href;
+
+        const icon = document.createElement('span');
+        icon.className = 'card-icon';
+        icon.textContent = kind === 'folder' ? '📁' : '↗';
+
+        const label = document.createElement('span');
+        label.className = 'card-label';
+        label.textContent = title;
+
+        const detail = document.createElement('span');
+        detail.className = 'card-detail';
+        detail.textContent = subtitle;
+
+        link.append(icon, label, detail);
+        return link;
+      }
+
+      function renderBreadcrumbs(path) {
+        const parts = path ? path.split('/') : [];
+        const crumbs = [{ label: 'Home', path: '' }];
+        let currentPath = '';
+
+        for (const part of parts) {
+          currentPath = currentPath ? `${currentPath}/${part}` : part;
+          crumbs.push({ label: titleCase(part), path: currentPath });
+        }
+
+        breadcrumbs.replaceChildren(...crumbs.map((crumb, index) => {
+          const link = document.createElement('a');
+          link.href = `#/${encodeURIComponent(crumb.path)}`;
+          link.textContent = crumb.label;
+          link.setAttribute('aria-current', index === crumbs.length - 1 ? 'page' : 'false');
+          return link;
+        }));
+      }
+
+      function render() {
+        const routePath = getRoutePath();
+        const folder = findFolder(routePath) || data.tree;
+        const folders = folder.folders || [];
+        const files = folder.files || [];
+        const totalItems = folders.length + files.length;
+
+        if (!findFolder(routePath)) {
+          window.location.hash = '#/';
+          return;
+        }
+
+        currentFolder.textContent = folder.path ? titleCase(folder.name) : 'Home';
+        itemCount.textContent = `${totalItems} item${totalItems === 1 ? '' : 's'}`;
+        emptyState.hidden = totalItems > 0;
+
+        folderList.replaceChildren(...folders.map((child) => createCard({
+          kind: 'folder',
+          title: titleCase(child.name),
+          subtitle: 'Open folder',
+          href: `#/${encodeURIComponent(child.path)}`
+        })));
+
+        fileList.replaceChildren(...files.map((file) => createCard({
+          kind: 'file',
+          title: file.title,
+          subtitle: file.path,
+          href: file.url
+        })));
+
+        renderBreadcrumbs(folder.path || '');
+      }
+
+      window.addEventListener('hashchange', render);
+      render();
+    </script>
+  </body>
+</html>
